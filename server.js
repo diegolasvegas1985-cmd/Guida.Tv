@@ -29,17 +29,23 @@ const xmlParser = new XMLParser({
 
 const builder = new addonBuilder({
     id: 'org.diegolasvegas.tvitalia.fast.color',
-    version: '3.3.1',
+    version: '3.4.0',
     name: 'TV Italia Live - Guida TV',
     description: 'Canali TV italiani con programma in onda, prossimo programma e zapping rapido',
     resources: ['catalog', 'meta', 'stream'],
-    types: ['series'],
+    types: ['tv'],
     catalogs: [{
-        type: 'series',
+        type: 'tv',
         id: 'tv_italia_catalog_fast',
         name: 'Canali Italia - Guida TV'
     }]
 });
+
+// L'addon espone il tipo 'tv'. 'series' resta accettato solo per i vecchi
+// elementi gia' salvati dall'app (cronologia, link) fatti quando i canali erano serie.
+function isChannelType(type) {
+    return type === 'tv' || type === 'series';
+}
 
 function asArray(value) {
     if (value == null) return [];
@@ -309,7 +315,7 @@ function channelDisplayName(channel, epg) {
 
 // CATALOGO: mostra il programma direttamente nel nome della scheda.
 builder.defineCatalogHandler(async (args) => {
-    if (args.type === 'series' && args.id === 'tv_italia_catalog_fast') {
+    if (isChannelType(args.type) && args.id === 'tv_italia_catalog_fast') {
         const [channels, epg] = await Promise.all([
             parseM3U(),
             loadEpg()
@@ -326,7 +332,7 @@ builder.defineCatalogHandler(async (args) => {
         return {
             metas: channels.map((ch, index) => ({
                 id: `${BASE_ID}:${index + 1}`,
-                type: 'series',
+                type: 'tv',
                 name: channelDisplayName(ch, epg),
                 poster: ch.logo || FALLBACK_POSTER,
                 posterShape: 'landscape',
@@ -341,7 +347,7 @@ builder.defineCatalogHandler(async (args) => {
 // DETTAGLIO: mantiene il canale selezionato per primo e lo zapping.
 builder.defineMetaHandler(async (args) => {
     if (
-        args.type === 'series' &&
+        isChannelType(args.type) &&
         args.id.startsWith(BASE_ID + ':')
     ) {
         const [channels, epg] = await Promise.all([
@@ -383,7 +389,7 @@ builder.defineMetaHandler(async (args) => {
         return {
             meta: {
                 id: args.id,
-                type: 'series',
+                type: 'tv',
                 name: channelDisplayName(selectedChannel, epg),
                 poster: selectedChannel.logo || FALLBACK_POSTER,
                 description: channelDescription(selectedChannel, epg) +
@@ -398,7 +404,7 @@ builder.defineMetaHandler(async (args) => {
 
 // STREAM: URL e comportamento di zapping invariati.
 builder.defineStreamHandler(async (args) => {
-    if (args.type === 'series') {
+    if (isChannelType(args.type)) {
         const parts = args.id.split(':');
 
         if (parts.length === 4 && parts[0] === BASE_ID) {
